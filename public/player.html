@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#000"/>
+  <title>StreamTV - Player</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/hls.js@latest/dist/hls.min.css" onerror="void(0)"/>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:#000;color:#fff;font-family:'Segoe UI',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+    /* PLAYER */
+    .player-wrap{position:relative;width:100%;background:#000;aspect-ratio:16/9;max-height:56vw;}
+    video{width:100%;height:100%;display:block;}
+
+    /* CONTROLES OVERLAY */
+    .controls{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;opacity:0;transition:.3s;background:linear-gradient(to bottom,rgba(0,0,0,.7) 0%,transparent 30%,transparent 70%,rgba(0,0,0,.8) 100%);}
+    .player-wrap:hover .controls,.controls.show{opacity:1;}
+
+    .ctrl-top{display:flex;align-items:center;gap:10px;padding:12px 14px;}
+    .btn-back{background:rgba(0,0,0,.5);border:none;color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;}
+    .canal-info .nombre{font-size:15px;font-weight:700;}
+    .canal-info .live-badge{font-size:10px;background:#E50914;padding:2px 6px;border-radius:4px;font-weight:800;display:inline-block;margin-top:2px;}
+
+    .ctrl-center{display:flex;align-items:center;justify-content:center;}
+    .btn-play{background:rgba(0,0,0,.6);border:none;color:#fff;width:60px;height:60px;border-radius:50%;cursor:pointer;font-size:28px;display:flex;align-items:center;justify-content:center;}
+
+    .ctrl-bottom{padding:10px 14px;display:flex;align-items:center;gap:12px;}
+    .btn-ctrl{background:none;border:none;color:#fff;cursor:pointer;font-size:20px;padding:4px;}
+    .vol-slider{flex:1;max-width:100px;accent-color:#E50914;}
+    .spacer{flex:1;}
+    .btn-full{background:none;border:none;color:#fff;cursor:pointer;font-size:20px;}
+
+    /* SPINNER */
+    .spinner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48px;height:48px;border:4px solid #333;border-top-color:#E50914;border-radius:50%;animation:spin .8s linear infinite;display:none;}
+    .spinner.show{display:block;}
+    @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg);}}
+
+    /* ERROR */
+    .error-wrap{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.8);}
+    .error-wrap.show{display:flex;}
+    .error-ico{font-size:48px;}
+    .error-msg{font-size:14px;color:#aaa;text-align:center;padding:0 20px;}
+    .btn-retry{background:#E50914;color:#fff;border:none;padding:10px 24px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;}
+
+    /* INFO PANEL */
+    .info-panel{padding:16px;background:#0a0a0a;flex:1;}
+    .info-nombre{font-size:18px;font-weight:800;margin-bottom:4px;}
+    .info-cat{font-size:12px;color:#666;margin-bottom:16px;}
+    .info-actions{display:flex;gap:10px;}
+    .btn-fav{padding:10px 20px;border-radius:10px;border:1.5px solid #2a2a2a;background:transparent;color:#aaa;cursor:pointer;font-size:13px;font-weight:700;}
+    .btn-fav.on{border-color:#E50914;color:#E50914;}
+    .btn-volver{padding:10px 20px;border-radius:10px;background:#1e1e1e;color:#fff;border:none;cursor:pointer;font-size:13px;}
+  </style>
+</head>
+<body>
+
+<div class="player-wrap" id="player-wrap" onclick="toggleControls()">
+  <video id="video" playsinline></video>
+  <div class="spinner" id="spinner"></div>
+  <div class="error-wrap" id="error-wrap">
+    <div class="error-ico">📡</div>
+    <div class="error-msg" id="error-msg">No se pudo cargar el stream.<br/>El canal puede estar temporalmente caído.</div>
+    <button class="btn-retry" onclick="iniciarStream()">🔄 Reintentar</button>
+  </div>
+  <div class="controls" id="controls">
+    <div class="ctrl-top">
+      <button class="btn-back" onclick="window.history.back()">←</button>
+      <div class="canal-info">
+        <div class="nombre" id="ctrl-nombre">Cargando...</div>
+        <span class="live-badge" id="ctrl-badge">EN VIVO</span>
+      </div>
+    </div>
+    <div class="ctrl-center">
+      <button class="btn-play" id="btn-play" onclick="event.stopPropagation();togglePlay()">⏸</button>
+    </div>
+    <div class="ctrl-bottom">
+      <button class="btn-ctrl" onclick="event.stopPropagation();toggleMute()">🔊</button>
+      <input type="range" class="vol-slider" id="vol-slider" min="0" max="1" step="0.05" value="1" oninput="setVol(this.value)"/>
+      <div class="spacer"></div>
+      <button class="btn-full" onclick="event.stopPropagation();toggleFull()">⛶</button>
+    </div>
+  </div>
+</div>
+
+<div class="info-panel">
+  <div class="info-nombre" id="info-nombre">Cargando...</div>
+  <div class="info-cat" id="info-cat"></div>
+  <div class="info-actions">
+    <button class="btn-fav" id="btn-fav" onclick="toggleFav()">🤍 Favorito</button>
+    <button class="btn-volver" onclick="window.location.href='home.html'">← Volver</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script>
+  const nombre = localStorage.getItem('stv_play_nombre') || 'Canal';
+  const url    = localStorage.getItem('stv_play_url') || '';
+  const id     = localStorage.getItem('stv_play_id') || '';
+  const tipo   = localStorage.getItem('stv_play_tipo') || 'live';
+
+  document.getElementById('ctrl-nombre').textContent = nombre;
+  document.getElementById('info-nombre').textContent = nombre;
+  document.getElementById('ctrl-badge').textContent  = tipo === 'live' ? 'EN VIVO' : 'VOD';
+  if (tipo !== 'live') document.getElementById('ctrl-badge').style.background = '#555';
+
+  let hls, controlsTimer;
+  const video = document.getElementById('video');
+
+  // Favoritos
+  let favs = JSON.parse(localStorage.getItem('stv_favs') || '[]');
+  actualizarFavBtn();
+
+  function actualizarFavBtn() {
+    const btn = document.getElementById('btn-fav');
+    const esFav = favs.includes(id);
+    btn.textContent = esFav ? '❤️ En favoritos' : '🤍 Favorito';
+    btn.classList.toggle('on', esFav);
+  }
+
+  function toggleFav() {
+    const idx = favs.indexOf(id);
+    if (idx === -1) favs.push(id); else favs.splice(idx, 1);
+    localStorage.setItem('stv_favs', JSON.stringify(favs));
+    actualizarFavBtn();
+  }
+
+  // Player
+  function iniciarStream() {
+    document.getElementById('error-wrap').classList.remove('show');
+    document.getElementById('spinner').classList.add('show');
+
+    if (hls) { hls.destroy(); hls = null; }
+
+    if (Hls.isSupported()) {
+      hls = new Hls({ maxBufferLength: 30, maxMaxBufferLength: 60 });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        video.play();
+        document.getElementById('spinner').classList.remove('show');
+      });
+      hls.on(Hls.Events.ERROR, (e, data) => {
+        if (data.fatal) {
+          document.getElementById('spinner').classList.remove('show');
+          document.getElementById('error-wrap').classList.add('show');
+        }
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      // Safari nativo HLS
+      video.src = url;
+      video.play();
+      document.getElementById('spinner').classList.remove('show');
+    } else {
+      // Fallback directo
+      video.src = url;
+      video.play();
+      document.getElementById('spinner').classList.remove('show');
+    }
+  }
+
+  iniciarStream();
+
+  video.addEventListener('waiting', () => document.getElementById('spinner').classList.add('show'));
+  video.addEventListener('playing', () => document.getElementById('spinner').classList.remove('show'));
+  video.addEventListener('error', () => {
+    document.getElementById('spinner').classList.remove('show');
+    document.getElementById('error-wrap').classList.add('show');
+  });
+
+  function togglePlay() {
+    if (video.paused) { video.play(); document.getElementById('btn-play').textContent = '⏸'; }
+    else { video.pause(); document.getElementById('btn-play').textContent = '▶'; }
+  }
+
+  function toggleMute() {
+    video.muted = !video.muted;
+    document.querySelector('.btn-ctrl').textContent = video.muted ? '🔇' : '🔊';
+  }
+
+  function setVol(v) { video.volume = parseFloat(v); }
+
+  function toggleFull() {
+    if (!document.fullscreenElement) document.getElementById('player-wrap').requestFullscreen();
+    else document.exitFullscreen();
+  }
+
+  function toggleControls() {
+    const ctrl = document.getElementById('controls');
+    ctrl.classList.toggle('show');
+    clearTimeout(controlsTimer);
+    if (ctrl.classList.contains('show')) {
+      controlsTimer = setTimeout(() => ctrl.classList.remove('show'), 4000);
+    }
+  }
+</script>
+</body>
+</html>

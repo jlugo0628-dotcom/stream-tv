@@ -1,0 +1,14 @@
+{
+  "name": "StreamTV",
+  "short_name": "StreamTV",
+  "description": "Tu TV en cualquier lugar",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#141414",
+  "theme_color": "#141414",
+  "orientation": "any",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

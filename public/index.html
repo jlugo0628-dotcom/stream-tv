@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#141414"/>
+  <title>StreamTV</title>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="icon" href="img/icon.png"/>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Segoe UI',sans-serif;background:#141414;color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+    .logo{font-size:42px;font-weight:900;color:#E50914;letter-spacing:3px;margin-bottom:8px;font-family:Georgia,serif;}
+    .sub{font-size:13px;color:#888;letter-spacing:4px;margin-bottom:40px;}
+    .card{background:#1e1e1e;border-radius:20px;padding:32px 28px;width:90%;max-width:360px;border:1px solid #2a2a2a;}
+    .card h2{font-size:15px;color:#aaa;text-align:center;margin-bottom:24px;}
+    .tabs{display:flex;gap:8px;margin-bottom:20px;}
+    .tab{flex:1;padding:10px;border-radius:10px;border:1.5px solid #2a2a2a;background:#141414;color:#888;font-size:13px;font-weight:700;cursor:pointer;text-align:center;transition:.2s;}
+    .tab.active{border-color:#E50914;background:#1a0000;color:#E50914;}
+    label{font-size:11px;color:#666;display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:1px;}
+    input{width:100%;padding:11px 14px;border-radius:10px;border:1.5px solid #2a2a2a;font-size:13px;background:#0a0a0a;color:#fff;margin-bottom:14px;outline:none;}
+    input:focus{border-color:#E50914;}
+    input::placeholder{color:#444;}
+    .btn{width:100%;padding:13px;background:#E50914;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:800;cursor:pointer;margin-top:4px;}
+    .btn:active{opacity:.85;}
+    .btn:disabled{background:#333;color:#666;cursor:not-allowed;}
+    .error{color:#ff6b6b;font-size:12px;text-align:center;margin-bottom:10px;display:none;}
+    .divider{display:flex;align-items:center;gap:10px;margin:16px 0;}
+    .divider span{font-size:11px;color:#444;}
+    .divider::before,.divider::after{content:'';flex:1;height:1px;background:#2a2a2a;}
+    .btn-m3u{width:100%;padding:11px;background:transparent;color:#aaa;border:1.5px solid #2a2a2a;border-radius:12px;font-size:13px;cursor:pointer;}
+    .btn-m3u:hover{border-color:#888;color:#fff;}
+  </style>
+</head>
+<body>
+  <div class="logo">STREAM<span style="color:#fff">TV</span></div>
+  <div class="sub">TU TV EN CUALQUIER LUGAR</div>
+
+  <div class="card">
+    <h2>Conecta tu servicio</h2>
+    <div class="error" id="error-msg"></div>
+
+    <div class="tabs">
+      <div class="tab active" id="tab-xtream" onclick="setTab('xtream')">🔑 Xtream Codes</div>
+      <div class="tab" id="tab-m3u" onclick="setTab('m3u')">📋 Lista M3U</div>
+    </div>
+
+    <!-- Xtream Codes -->
+    <div id="form-xtream">
+      <label>URL del servidor</label>
+      <input type="url" id="xt-url" placeholder="http://servidor.com:8080"/>
+      <label>Usuario</label>
+      <input type="text" id="xt-user" placeholder="tuusuario"/>
+      <label>Contraseña</label>
+      <input type="password" id="xt-pass" placeholder="tucontraseña"/>
+      <button class="btn" id="btn-xtream" onclick="conectarXtream()">Conectar</button>
+    </div>
+
+    <!-- M3U -->
+    <div id="form-m3u" style="display:none;">
+      <label>URL de la lista M3U</label>
+      <input type="url" id="m3u-url" placeholder="http://lista.m3u8"/>
+      <button class="btn" id="btn-m3u-load" onclick="conectarM3U()">Cargar lista</button>
+    </div>
+
+    <div class="divider"><span>o prueba sin cuenta</span></div>
+    <button class="btn-m3u" onclick="entrarDemo()">▶ Ver canales gratuitos</button>
+  </div>
+
+  <script>
+    function setTab(t) {
+      document.getElementById('tab-xtream').classList.toggle('active', t==='xtream');
+      document.getElementById('tab-m3u').classList.toggle('active', t==='m3u');
+      document.getElementById('form-xtream').style.display = t==='xtream' ? 'block' : 'none';
+      document.getElementById('form-m3u').style.display = t==='m3u' ? 'block' : 'none';
+    }
+
+    function mostrarError(msg) {
+      const e = document.getElementById('error-msg');
+      e.textContent = msg; e.style.display = 'block';
+      setTimeout(() => e.style.display = 'none', 4000);
+    }
+
+    function conectarXtream() {
+      const url  = document.getElementById('xt-url').value.trim().replace(/\/$/, '');
+      const user = document.getElementById('xt-user').value.trim();
+      const pass = document.getElementById('xt-pass').value.trim();
+      if (!url || !user || !pass) { mostrarError('Completa todos los campos'); return; }
+      localStorage.setItem('stv_type', 'xtream');
+      localStorage.setItem('stv_url', url);
+      localStorage.setItem('stv_user', user);
+      localStorage.setItem('stv_pass', pass);
+      window.location.href = 'home.html';
+    }
+
+    function conectarM3U() {
+      const url = document.getElementById('m3u-url').value.trim();
+      if (!url) { mostrarError('Ingresa la URL de tu lista M3U'); return; }
+      localStorage.setItem('stv_type', 'm3u');
+      localStorage.setItem('stv_m3u', url);
+      window.location.href = 'home.html';
+    }
+
+    function entrarDemo() {
+      localStorage.setItem('stv_type', 'demo');
+      window.location.href = 'home.html';
+    }
+
+    // Si ya hay sesión guardada, ir directo
+    if (localStorage.getItem('stv_type')) window.location.href = 'home.html';
+  </script>
+</body>
+</html>
